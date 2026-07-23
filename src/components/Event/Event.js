@@ -1,5 +1,6 @@
 import { useEvents } from '@/hooks/useEvent';
 import { Activity, ArrowRight, CalendarPlus, CalendarX, ChevronDown, CircleCheck, Clock, Coffee, Film, LayoutGrid, List, Loader2, MapPin, Palette, Plane, Search, Sparkles, Star, Ticket, Trees, Users } from 'lucide-react';
+import Link from 'next/link';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 
 // Event categories (type: CATEGORY_EVENT)
@@ -554,10 +555,10 @@ function FeaturedCard({ event, theme, categoryLabel, status }) {
                     </div>
 
                     <div className="flex items-center gap-3 mt-5">
-                        <button className="bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all cursor-pointer">
+                        <Link href={`/event/${event.id}`} className="bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all cursor-pointer">
                             View Details
                             <ArrowRight className="w-4 h-4 inline ml-1.5" />
-                        </button>
+                        </Link>
                         <span className="text-xs text-slate-500">
                             <CircleCheck className="w-3.5 h-3.5 inline mr-1 text-emerald-500" />
                             Join us!
@@ -646,10 +647,10 @@ function EventCard({ event, theme, categoryLabel, status, isExpanded, onToggle }
                                 />
                             </button>
                         )}
-                        <button className="text-sm font-semibold text-amber-600 hover:text-amber-700 transition-colors cursor-pointer flex items-center gap-1">
+                        <Link href={`/event/${event.id}`} className="text-sm font-semibold text-amber-600 hover:text-amber-700 transition-colors cursor-pointer flex items-center gap-1">
                             Details
                             <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
+                        </Link>
                     </div>
                 </div>
             </div>
