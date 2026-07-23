@@ -131,8 +131,9 @@ export default function EventDetailPage() {
     const sessions = useMemo(() => (event ? sortedSessions(event?.event_sessions) : []), [event]);
 
     const participants = event?.participants ?? [];
-    const attended = participants.filter((p) => p.status_code === 'ATTENDED');
+
     const spotsLeft = event?.capacity ? event.capacity - attended.length : null;
+
 
     const myParticipant = participants.find((p) => p.member_id === currentMemberId);
     const [myStatus, setMyStatus] = useState(null);
@@ -433,32 +434,33 @@ export default function EventDetailPage() {
                                 <div className="flex items-center gap-4">
                                     <div className="flex -space-x-3">
                                         {(showAllParticipants
-                                            ? attended
-                                            : attended.slice(0, 2)
+                                            ? participants
+                                            : participants.slice(0, 2)
                                         ).map((p, i) => (
                                             <div
                                                 key={p.id}
-                                                title={p.name}
-                                                className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-100 to-amber-200 border-[3px] border-white flex items-center justify-center text-[11px] font-bold text-amber-700 shadow-sm hover:scale-110 transition-transform duration-200 cursor-default"
+                                                title={`${p.name} (${p.status_code})`}
+                                                className={`w-10 h-10 rounded-full border-[3px] border-white flex items-center justify-center text-[11px] font-bold shadow-sm hover:scale-110 transition-transform duration-200 ${p.status_code === 'ATTENDED'
+                                                        ? 'bg-gradient-to-br from-emerald-100 to-emerald-200 text-emerald-700'
+                                                        : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-600'
+                                                    }`}
                                                 style={{ zIndex: 10 - i }}
                                             >
                                                 {initials(p.name)}
                                             </div>
                                         ))}
-                                        {!showAllParticipants && attended.length > 2 && (
-                                            <div
-                                                className="w-10 h-10 rounded-full bg-gray-100 border-[3px] border-white flex items-center justify-center text-[11px] font-bold text-gray-500 shadow-sm"
-                                                style={{ zIndex: 0 }}
-                                            >
-                                                +{attended.length - 2}
+
+                                        {!showAllParticipants && participants.length > 2 && (
+                                            <div className="w-10 h-10 rounded-full bg-gray-100 border-[3px] border-white flex items-center justify-center text-[11px] font-bold text-gray-500 shadow-sm">
+                                                +{participants.length - 2}
                                             </div>
                                         )}
                                     </div>
                                     <div className="text-sm">
                                         <span className="font-bold text-gray-800">
-                                            {attended.length}
+                                            {participants.length}
                                         </span>
-                                        <span className="text-gray-400"> attended</span>
+                                        <span className="text-gray-400"> responded</span>
                                         {spotsLeft !== null && (
                                             <span className="text-gray-300 mx-1">·</span>
                                         )}
