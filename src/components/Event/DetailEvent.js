@@ -1,3 +1,4 @@
+import { useCurrentUser } from '@/hooks/useAuth';
 import { useEventId, useUpdateParticipantStatus } from '@/hooks/useEvent';
 import {
     ArrowLeft, MapPin, Clock, CalendarPlus, Share2, CircleCheck,
@@ -5,8 +6,7 @@ import {
     Plane, Trees, Film, Activity, Coffee, Loader2,
     Sparkles, MapPinned, BadgeCheck, PartyPopper, UserPlus,
 } from 'lucide-react';
-import { useParams } from 'next/navigation';
-import { useRouter } from 'next/router';
+import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import React, { useState, useMemo } from 'react';
 
 /* ------------------------------------------------------------------ */
@@ -111,10 +111,6 @@ function mapEvent(item) {
     };
 }
 
-function useCurrentMemberId() {
-    return '';
-}
-
 /* ------------------------------------------------------------------ */
 /*  Main page component                                                */
 /* ------------------------------------------------------------------ */
@@ -122,6 +118,10 @@ export default function EventDetailPage() {
     const eventId = useParams()?.id;
     const { data: rawEvent, isLoading, isError, error } = useEventId({ id: eventId });
     const { mutate: updateStatus, isLoading: isSubmittingRsvp } = useUpdateParticipantStatus();
+
+    const { data: currentUser, isLoading: isLoadingUser } = useCurrentUser();
+    
+    const currentMemberId = currentUser?.member_id ?? '';
 
     const event = useMemo(() => {
         const item = Array.isArray(rawEvent) ? rawEvent[0] : rawEvent;
@@ -134,7 +134,6 @@ export default function EventDetailPage() {
     const attended = participants.filter((p) => p.status_code === 'ATTENDED');
     const spotsLeft = event?.capacity ? event.capacity - attended.length : null;
 
-    const currentMemberId = useCurrentMemberId();
     const myParticipant = participants.find((p) => p.member_id === currentMemberId);
     const [myStatus, setMyStatus] = useState(null);
     const effectiveStatus = myStatus ?? myParticipant?.status_code ?? null;
@@ -144,7 +143,9 @@ export default function EventDetailPage() {
     const [showAllParticipants, setShowAllParticipants] = useState(false);
 
     const router = useRouter();
-    const isLoggedIn = !!currentMemberId;
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const isLoggedIn = !!currentUser;
 
     const handleCopyLocation = () => {
         if (event?.location) {
@@ -154,7 +155,13 @@ export default function EventDetailPage() {
         }
     };
 
-    const goLogin = () => router.push('/login');
+    // Bawa balik ke halaman event ini setelah login berhasil.
+    // Query string yang lagi aktif (kalau ada) ikut dibawa juga.
+    const goLogin = () => {
+        const query = searchParams.toString();
+        const currentUrl = query ? `${pathname}?${query}` : pathname;
+        router.push(`/login?redirect=${encodeURIComponent(currentUrl)}`);
+    };
 
     const handleRsvp = (nextStatus) => {
         if (!isLoggedIn) {
@@ -228,8 +235,8 @@ export default function EventDetailPage() {
                     <button
                         onClick={handleCopyUrl}
                         className={`absolute top-4 right-4 z-30 w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer group shadow-md backdrop-blur-sm border ${copiedUrl
-                                ? 'bg-emerald-500 border-emerald-400 hover:bg-emerald-600'  // Warna hijau saat berhasil
-                                : 'bg-white/80 border-white/20 hover:bg-white'              // Warna normal
+                            ? 'bg-emerald-500 border-emerald-400 hover:bg-emerald-600'  // Warna hijau saat berhasil
+                            : 'bg-white/80 border-white/20 hover:bg-white'              // Warna normal
                             }`}
                         title={copiedUrl ? 'Tersalin!' : 'Bagikan event'}
                     >
@@ -239,10 +246,6 @@ export default function EventDetailPage() {
                             <Share2 className="w-4 h-4 text-gray-600 group-hover:text-gray-900 transition-colors" />
                         )}
                     </button>
-
-                    <div className="absolute top-6 right-6 opacity-20 pointer-events-none">
-                        <Sparkles className="w-12 h-12" />
-                    </div>
 
                     {/* Category chip */}
                     <span
@@ -288,10 +291,10 @@ export default function EventDetailPage() {
                         <div className="mt-5">
                             <span
                                 className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full ${spotsLeft <= 5
-                                        ? 'bg-red-100 text-red-700'
-                                        : spotsLeft <= 10
-                                            ? 'bg-amber-100 text-amber-700'
-                                            : 'bg-emerald-100 text-emerald-700'
+                                    ? 'bg-red-100 text-red-700'
+                                    : spotsLeft <= 10
+                                        ? 'bg-amber-100 text-amber-700'
+                                        : 'bg-emerald-100 text-emerald-700'
                                     }`}
                             >
                                 <Users className="w-3 h-3" />
@@ -328,8 +331,8 @@ export default function EventDetailPage() {
                                         >
                                             <div
                                                 className={`shrink-0 rounded-xl px-3.5 py-2 text-center transition-colors duration-200 ${isToday
-                                                        ? 'bg-gray-800 text-white'
-                                                        : 'bg-gray-50 text-gray-800 group-hover:bg-gray-100'
+                                                    ? 'bg-gray-800 text-white'
+                                                    : 'bg-gray-50 text-gray-800 group-hover:bg-gray-100'
                                                     }`}
                                             >
                                                 <div
@@ -480,6 +483,7 @@ export default function EventDetailPage() {
                                 disabled={false}
                                 theme={theme}
                                 isLoggedIn={isLoggedIn}
+                                isCheckingAuth={isLoadingUser}
                                 onLogin={() => goLogin()}
                             />
 
@@ -631,7 +635,17 @@ function DetailSkeleton() {
 /* ------------------------------------------------------------------ */
 /*  RSVP components                                                    */
 /* ------------------------------------------------------------------ */
-function RsvpCard({ status, onChange, spotsLeft, disabled, theme, isLoggedIn, onLogin }) {
+function RsvpCard({ status, onChange, spotsLeft, disabled, theme, isLoggedIn, isCheckingAuth, onLogin }) {
+    if (isCheckingAuth) {
+        return (
+            <div className="bg-white rounded-2xl border border-gray-100 p-5">
+                <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">
+                    Your response
+                </div>
+                <div className="h-11 bg-gray-100 rounded-xl animate-pulse" />
+            </div>
+        );
+    }
     if (!isLoggedIn) {
         return (
             <div className="bg-white rounded-2xl border border-gray-100 p-5 hover:shadow-md transition-shadow duration-200">
@@ -682,8 +696,8 @@ function RsvpButtons({ status, onChange, disabled = false, compact = false }) {
                 onClick={() => onChange('ATTENDED')}
                 disabled={disabled || going}
                 className={`flex-1 flex items-center justify-center gap-2 text-sm font-semibold px-4 py-3 rounded-xl transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] ${going
-                        ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-200'
-                        : 'bg-gray-50 text-gray-600 border border-gray-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700'
+                    ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-200'
+                    : 'bg-gray-50 text-gray-600 border border-gray-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700'
                     }`}
             >
                 <CircleCheck className={`w-4 h-4 ${going ? 'text-white' : ''}`} />
@@ -693,8 +707,8 @@ function RsvpButtons({ status, onChange, disabled = false, compact = false }) {
                 onClick={() => onChange('ABSENT')}
                 disabled={disabled || declined}
                 className={`flex-1 flex items-center justify-center gap-2 text-sm font-semibold px-4 py-3 rounded-xl transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] ${declined
-                        ? 'bg-gray-700 text-white shadow-lg shadow-gray-200'
-                        : 'bg-gray-50 text-gray-600 border border-gray-200 hover:border-gray-400 hover:bg-gray-100 hover:text-gray-800'
+                    ? 'bg-gray-700 text-white shadow-lg shadow-gray-200'
+                    : 'bg-gray-50 text-gray-600 border border-gray-200 hover:border-gray-400 hover:bg-gray-100 hover:text-gray-800'
                     }`}
             >
                 <CalendarX className={`w-4 h-4 ${declined ? 'text-white' : ''}`} />
